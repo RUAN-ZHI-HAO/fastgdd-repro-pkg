@@ -1,0 +1,72 @@
+{
+  "paftr": {
+    "hard_scale": 0.5,
+    "tau": 1.0,
+    "tail_beta": 0.25,
+    "steps": 50,
+    "lr": 0.08,
+    "lambda_anc": 0.4
+  },
+  "ridge": {
+    "lam": 1.0,
+    "fast_steps": 250,
+    "lr": 0.02
+  },
+  "stage3": {
+    "iters": 300,
+    "soft_alpha": 0.5,
+    "soft_tau": 1.0
+  },
+  "pilot_summary": {
+    "caar_b_val": {
+      "reddit": 0.8767775011603864,
+      "flickr": 0.45531552527787744,
+      "ogbn-arxiv": 0.657211651397698
+    },
+    "caar_b_distill_s": {
+      "reddit": 45.46435544639826,
+      "flickr": 26.49438455980271,
+      "ogbn-arxiv": 50.26856281328946
+    },
+    "stage1_val": {
+      "reddit": 0.8767669521920756,
+      "flickr": 0.46057054499820727,
+      "ogbn-arxiv": 0.6537971072854794
+    },
+    "stage1_distill_s": {
+      "reddit": 26.770371025428176,
+      "flickr": 10.851375233381987,
+      "ogbn-arxiv": 20.629678800702095
+    },
+    "stage1_deltas_pp": {
+      "reddit": -0.001054896831087504,
+      "flickr": 0.5255019720329823,
+      "ogbn-arxiv": -0.34145441122186426
+    },
+    "stage2_val": {
+      "reddit": 0.8756909574243639,
+      "flickr": 0.4539149336679814,
+      "ogbn-arxiv": 0.6564985402194704
+    },
+    "stage2_distill_s": {
+      "reddit": 11.978310900740325,
+      "flickr": 1.0769046507775784,
+      "ogbn-arxiv": 2.4359472692012787
+    },
+    "stage2_teacher_gap_pp": {
+      "reddit": -0.027427077293395996,
+      "flickr": 0.2577096223831177,
+      "ogbn-arxiv": -0.19296109676361084
+    },
+    "stage2_deltas_vs_stage1_pp": {
+      "reddit": -0.9198700367104129,
+      "flickr": -0.513176765865897,
+      "ogbn-arxiv": -0.40940971173528684
+    },
+    "stage2_deltas_vs_caar_pp": {
+      "reddit": -0.10865437360225716,
+      "flickr": -0.14005916098960292,
+      "ogbn-arxiv": -0.07131111782275878
+    }
+  }
+}
