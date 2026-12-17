@@ -1,4 +1,4 @@
-# FastClustGDD 五資料集重現包（完整更新版）
+# FastClustGDD 五資料集重現包
 
 本重現包收錄 **FastClustGDD** 的完整實驗程式、五資料集正式結果（含 **Original ClustGDD 原論文基準**、**CAAR-B 優化基線**、**Stage 1 / 2 / 3**）、600 vs 300 epoch 收斂對照、31 頁 v2 簡報及環境鎖定檔。
 
