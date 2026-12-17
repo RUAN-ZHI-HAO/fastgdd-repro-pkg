@@ -1,10 +1,10 @@
 """Fair convergence comparison: CAAR-B vs FastClustGDD at 300 & 600 epochs + val trajectories."""
 
 import argparse
+from provenance import identity, save_json
 from copy import deepcopy
 import json
 from math import sqrt
-from pathlib import Path
 import time
 
 import matplotlib
@@ -107,8 +107,13 @@ def mean_ci(values: list[float]) -> tuple[float, float, float]:
 
 def run_seed(dataset: str, seed: int, locked: dict, force: bool = False) -> dict:
     cache_path = HERE / "logs" / f"conv_{dataset}_{seed}.json"
+    cache_path.parent.mkdir(exist_ok=True)
+    version = identity(locked)
     if cache_path.exists() and not force:
-        return json.loads(cache_path.read_text(encoding="utf-8"))
+        cached = json.loads(cache_path.read_text(encoding="utf-8"))
+        if (cached.get("version") == version and cached.get("dataset") == dataset
+                and cached.get("seed") == seed):
+            return cached
 
     pf_cfg = locked["paftr"]
     r_cfg = locked["ridge"]
@@ -152,15 +157,15 @@ def run_seed(dataset: str, seed: int, locked: dict, force: bool = False) -> dict
     )
     adj_syn_s2 = coarsen_adjacency(cl_r, prep["adj_norm"], cfg["nodes"])
     poly_s2 = single_view_polynomial(adj_syn_s2, cfg["postprop_num"], cfg["alpha"])
-    p_bar_s2, purity_s2 = compute_cluster_posteriors(
+    p_bar_s2, confidence_s2 = compute_cluster_posteriors(
         cl_r, cfg["nodes"], ridge_logits, prep["idx_train"], pf_cfg["tau"]
     )
     feat_s2 = refine_pa_ftr(
-        ridge_teacher, poly_s2, feat_init_r, labels_syn_r, p_bar_s2, purity_s2,
+        ridge_teacher, poly_s2, feat_init_r, labels_syn_r, p_bar_s2, confidence_s2,
         prep["labels_train"], cfg["classes"],
         steps=pf_cfg["steps"], lr=pf_cfg["lr"], tau=pf_cfg["tau"],
         hard_scale=pf_cfg["hard_scale"], tail_beta=pf_cfg["tail_beta"],
-        lambda_anc=pf_cfg.get("lambda_anc", 0.4),
+        lambda_anc=pf_cfg["lambda_anc"],
     )
 
     arm_specs = {
@@ -191,8 +196,8 @@ def run_seed(dataset: str, seed: int, locked: dict, force: bool = False) -> dict
                 trace=fit_res["trace"],
             ))
 
-    record = dict(dataset=dataset, seed=seed, runs=runs_out)
-    cache_path.write_text(json.dumps(record), encoding="utf-8")
+    record = dict(dataset=dataset, seed=seed, runs=runs_out, version=version)
+    save_json(cache_path, record)
     print(f"CONV DONE {dataset} seed={seed}", flush=True)
 
     del data, prep, val_graph, test_graph, base_teacher, ridge_teacher, coarse, feat_caar, feat_s2
@@ -235,7 +240,8 @@ def summarize_and_plot(all_records: dict) -> dict:
                         hit_times.append(hit[1])
             return dict(
                 target_val_pct=target_val_pct,
-                hit_rate=len(hit_epochs) / 25.0,
+                hit_count=len(hit_epochs), total_runs=sum(len(r["runs"][arm_key]) for r in seed_recs),
+                hit_rate=len(hit_epochs) / sum(len(r["runs"][arm_key]) for r in seed_recs),
                 mean_epoch=float(np.mean(hit_epochs)) if hit_epochs else None,
                 mean_s=float(np.mean(hit_times)) if hit_times else None,
             )
@@ -284,7 +290,8 @@ def summarize_and_plot(all_records: dict) -> dict:
     plt.close(fig)
 
     out_json = HERE / "convergence_results.json"
-    out_json.write_text(json.dumps(summary, indent=2), encoding="utf-8")
+    summary["version"] = next(iter(all_records.values()))["version"]
+    save_json(out_json, summary)
     print(f"Wrote {out_json} and {fig_path}")
     return summary
 

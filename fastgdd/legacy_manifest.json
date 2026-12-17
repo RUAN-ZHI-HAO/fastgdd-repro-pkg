@@ -1,0 +1,30 @@
+{
+  "config_sha256": "bd4ccd8bc206d0f963d894e4152163522c59888494ebb369e93b0643e851dde8",
+  "logs": {
+    "formal_citeseer_15.jsonl": "488b7e5d88a295420203556b2d70a900ebf735c337dc19dd885c6406022b7267",
+    "formal_citeseer_16.jsonl": "0406aba8769e077fd171ac720454485e9f8d9b316fb62475997d1a061b5770bf",
+    "formal_citeseer_17.jsonl": "09718f17b6bfd1d05d122893ae20a7c309f65b966f9fcd231bef767e4541a643",
+    "formal_citeseer_18.jsonl": "7516a49ff5ba9a1cae44dcd5399fb9010988693bdccf44fbd0f3373d6acb4762",
+    "formal_citeseer_19.jsonl": "6948bb5302a01f153b085555313072afc95c589aaad9a89813973468cf3eaca1",
+    "formal_cora_15.jsonl": "a24e7ab743b1c62e164e6824e3dacc866513ac657f38a6af267decbe3bff0607",
+    "formal_cora_16.jsonl": "fe53776d922f6ed75d6c3bf32099a85cbc7476d52cedcd8f90d599fec1d6b12e",
+    "formal_cora_17.jsonl": "d014920be36aae3fb4195aa45ec91b2441f4548f47c8521949cb6748bbbb3d4a",
+    "formal_cora_18.jsonl": "f556b4a89a50a721fe4a22d47d989252548864f6a0fa94b225ef13178d6b4c53",
+    "formal_cora_19.jsonl": "9b1750a1e358e32e78653421d55ad692de11454910f39b1f3f448cbfd255c9e0",
+    "formal_flickr_15.jsonl": "2615524a98d048bc7502f93d9e41caf84a4590af9646f3325063e270baa68d4a",
+    "formal_flickr_16.jsonl": "c74d5f6c030f2848f64629aa2a07fda682a773ff100159c0701e2453e0da5ae4",
+    "formal_flickr_17.jsonl": "ac6b80a32dcab765d2ed6191b7254f49e3288e7cb93fe855e116e31b9d886ecb",
+    "formal_flickr_18.jsonl": "f312db07987c17228cf9aa2fc9faf42176714a05d03ba10f8db20d1784474858",
+    "formal_flickr_19.jsonl": "47b34e0dfdbf168a7e95df84400961c03eff780cd31e182dcf2979878a3a6c10",
+    "formal_ogbn-arxiv_15.jsonl": "743e249e52b312f1db6e6911021d7702fb12256915a435b365ad4b984575eed9",
+    "formal_ogbn-arxiv_16.jsonl": "81bc6089e8096e2ad11668a1944afedb8c4bd9030fb367dc72d84b7680af2e82",
+    "formal_ogbn-arxiv_17.jsonl": "c932a0d9e14e649c5620f222142446d9ba1cfdd82f7e97d50e271da40f2de6cd",
+    "formal_ogbn-arxiv_18.jsonl": "7e95ab00baf600232d9abe536e65efb858dadab2452fe5b69aadd058b4e0032e",
+    "formal_ogbn-arxiv_19.jsonl": "79b332bcf6aadcfa9b5a82fc8f7ddca1b18ff5378507bc197e8b53a1459719f7",
+    "formal_reddit_15.jsonl": "d0249d1e9959f5302db3e8d73d4ae21393a0127267721cbb45f6324414d84c20",
+    "formal_reddit_16.jsonl": "97e54a671da8e7fc2a465b6a1c5ea604469719dbf718e83927fdd9efa0677027",
+    "formal_reddit_17.jsonl": "e60bc918a83b4feb269296ff501cdd62a7936f150ec80410b8b1a549301a4c80",
+    "formal_reddit_18.jsonl": "88980b5959bc7aac29f7ed246bf7993b12a53d1d63adb3411a7b51f24e334cde",
+    "formal_reddit_19.jsonl": "250e9dab1e7eb3e9bebc30a8d1e815e72f3a7e2f03661f28c3d3f2db109ad8a6"
+  }
+}

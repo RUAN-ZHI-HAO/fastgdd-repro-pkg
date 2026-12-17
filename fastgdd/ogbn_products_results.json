@@ -1,0 +1,61 @@
+{
+  "host": "Machine B",
+  "hardware": {
+    "gpu": "NVIDIA RTX A6000",
+    "gpu_vram_mib": 49140,
+    "cpu": "13th Gen Intel(R) Core(TM) i9-13900K",
+    "cpu_cores": 24,
+    "cpu_threads": 32,
+    "ram_gib": 62
+  },
+  "reference_machine_a_hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "gpu_vram_mib": 97887,
+    "cpu": "2x AMD EPYC 9334 32-Core Processor",
+    "cpu_cores": 64,
+    "cpu_threads": 128,
+    "ram_gib": 251
+  },
+  "dataset": "ogbn-products",
+  "seed": 15,
+  "synthetic_nodes": 196,
+  "arms": {
+    "FastClustGDD": {
+      "prop_s": 12.60304764751345,
+      "teacher_s": 16.27524354401976,
+      "cluster_s": 8.536047545261681,
+      "coarsen_s": 1.752787391655147,
+      "refine_s": 0.38503565080463886,
+      "distill_s": 39.552161779254675,
+      "peak_gb": 13.317805568,
+      "teacher_acc": 65.13564060402398,
+      "gcn": {
+        "fit_s": 219.29089671652764,
+        "val_acc": 71.4645372936958,
+        "test_acc": 55.89489993859268,
+        "macro_f1": 20.085616314583245,
+        "tail_recall": 0.07797777633374488
+      }
+    },
+    "+ PA-FTR": {
+      "prop_s": 12.60304764751345,
+      "teacher_s": 172.2203866839409,
+      "cluster_s": 238.8704470489174,
+      "coarsen_s": 1.3367665354162455,
+      "refine_s": 0.5556073999032378,
+      "distill_s": 425.58625531569123,
+      "teacher_acc": 65.1666379737661,
+      "gcn": {
+        "fit_s": 207.0038044974208,
+        "val_acc": 66.8107723215421,
+        "test_acc": 51.84888465951016,
+        "macro_f1": 11.252293908727225,
+        "tail_recall": 0.0
+      }
+    },
+    "ClustGDD-Bal": {
+      "pre_caar_elapsed_s": 423.69388138037175,
+      "error": "RuntimeError: [enforce fail at alloc_cpu.cpp:119] err == 0. DefaultCPUAllocator: can't allocate memory: you tried to allocate 23719405964 bytes. Error code 12 (Cannot allocate memory)"
+    }
+  }
+}

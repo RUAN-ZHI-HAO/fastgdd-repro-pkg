@@ -181,6 +181,7 @@ def train_fast_teacher(cfg: dict, Z_train: torch.Tensor, labels_train: torch.Ten
         W1_top = (U[:, :rank] * sqrt_s.unsqueeze(0)).t()
         W2_left = (sqrt_s.unsqueeze(1) * Vh[:rank, :]).t()
 
+        # Extra channels retain small random weights in both layers.
         teacher.fc1.weight.normal_(std=1e-3)
         teacher.fc1.weight[:rank, :].copy_(W1_top)
         teacher.fc1.bias.zero_()

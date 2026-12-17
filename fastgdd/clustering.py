@@ -6,7 +6,7 @@ import numpy as np
 from sklearn.cluster import KMeans, MiniBatchKMeans
 import torch
 
-LARGE_DATASETS = {"ogbn-arxiv", "reddit"}
+LARGE_DATASETS = {"ogbn-arxiv", "reddit", "ogbn-products"}
 
 
 def default_method(dataset: str) -> str:

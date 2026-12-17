@@ -1,0 +1,55 @@
+{
+  "host": "Machine A",
+  "hardware": {
+    "gpu": "NVIDIA RTX PRO 6000 Blackwell Server Edition",
+    "gpu_vram_mib": 97887,
+    "cpu": "2x AMD EPYC 9334 32-Core Processor",
+    "cpu_cores": 64,
+    "cpu_threads": 128,
+    "ram_gib": 251
+  },
+  "seeds": [15, 16, 17, 18, 19],
+  "device": "cuda:0",
+  "datasets": {
+    "cora": {
+      "base_fc1_acc_mean_pct": 79.62,
+      "base_fc1_acc_std_pct": 0.63,
+      "base_fc1_tail_pct": 84.00,
+      "fast_fc1_acc_mean_pct": 79.70,
+      "fast_fc1_acc_std_pct": 0.62,
+      "fast_fc1_tail_pct": 85.54
+    },
+    "citeseer": {
+      "base_fc1_acc_mean_pct": 65.98,
+      "base_fc1_acc_std_pct": 1.36,
+      "base_fc1_tail_pct": 35.84,
+      "fast_fc1_acc_mean_pct": 68.78,
+      "fast_fc1_acc_std_pct": 1.69,
+      "fast_fc1_tail_pct": 37.92
+    },
+    "flickr": {
+      "base_fc1_acc_mean_pct": 46.34,
+      "base_fc1_acc_std_pct": 0.17,
+      "base_fc1_tail_pct": 0.05,
+      "fast_fc1_acc_mean_pct": 46.34,
+      "fast_fc1_acc_std_pct": 0.00,
+      "fast_fc1_tail_pct": 0.00
+    },
+    "ogbn-arxiv": {
+      "base_fc1_acc_mean_pct": 69.28,
+      "base_fc1_acc_std_pct": 0.07,
+      "base_fc1_tail_pct": 13.35,
+      "fast_fc1_acc_mean_pct": 69.22,
+      "fast_fc1_acc_std_pct": 0.04,
+      "fast_fc1_tail_pct": 13.13
+    },
+    "reddit": {
+      "base_fc1_acc_mean_pct": 93.38,
+      "base_fc1_acc_std_pct": 0.04,
+      "base_fc1_tail_pct": 83.84,
+      "fast_fc1_acc_mean_pct": 93.35,
+      "fast_fc1_acc_std_pct": 0.03,
+      "fast_fc1_tail_pct": 83.76
+    }
+  }
+}

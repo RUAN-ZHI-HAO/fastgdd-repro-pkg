@@ -60,7 +60,7 @@ def _consistency_loss(out_list: list[torch.Tensor], temp: float) -> torch.Tensor
 def compute_cluster_posteriors(cluster_labels: torch.Tensor, n_syn: int,
                                logits: torch.Tensor, train_idx: torch.Tensor | None,
                                tau: float = 1.5):
-    """Compute per-cluster mean soft teacher posteriors and purity scores (no test labels used)."""
+    """Compute per-cluster mean soft teacher posteriors and confidence scores (no test labels used)."""
     probs = F.softmax(logits / tau, dim=-1)
     nclass = probs.shape[1]
 
@@ -82,13 +82,13 @@ def compute_cluster_posteriors(cluster_labels: torch.Tensor, n_syn: int,
 
     p_bar = p_bar.clamp_min(1e-8)
     p_bar = p_bar / p_bar.sum(dim=-1, keepdim=True)
-    purity = p_bar.max(dim=-1).values
-    return p_bar, purity
+    confidence = p_bar.max(dim=-1).values
+    return p_bar, confidence
 
 
 def refine_pa_ftr(teacher: nn.Module, poly: torch.Tensor,
                   initial_feat: torch.Tensor, syn_labels: torch.Tensor,
-                  p_bar: torch.Tensor, purity: torch.Tensor,
+                  p_bar: torch.Tensor, confidence: torch.Tensor,
                   train_labels: torch.Tensor, nclass: int,
                   steps: int = 35, lr: float = 0.05, tau: float = 1.0,
                   hard_scale: float = 1.0, tail_beta: float = 0.25,
@@ -102,7 +102,7 @@ def refine_pa_ftr(teacher: nn.Module, poly: torch.Tensor,
         optimizer, T_max=max(steps, 1), eta_min=lr * 0.1
     )
 
-    gamma = torch.clamp(hard_scale * purity, 0.0, 1.0)
+    gamma = torch.clamp(hard_scale * confidence, 0.0, 1.0)
     counts = torch.bincount(train_labels.long(), minlength=nclass).float()
     active = (counts > 0).sum().clamp_min(1)
     raw_w = torch.ones(nclass, device=syn_labels.device, dtype=initial_feat.dtype)

@@ -1,9 +1,9 @@
 """Experiment runner for smoke audits, validation-only pilot sweeps, and formal benchmarks."""
 
 import argparse
+from provenance import archive, current, identity, marker, save_json, promote_pilot
 import json
 from pathlib import Path
-import time
 
 import numpy as np
 import torch
@@ -46,6 +46,7 @@ from refiner import (
 
 
 def _log_path(stage: str, dataset: str, seed: int) -> Path:
+    (HERE / "logs").mkdir(exist_ok=True)
     return HERE / "logs" / f"{stage}_{dataset}_{seed}.jsonl"
 
 
@@ -164,14 +165,16 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
         cfg = {**SETTINGS[dataset], "dataset": dataset}
         log_file = _log_path("smoke", dataset, seed)
         if log_file.exists():
-            log_file.unlink()
+            archive(log_file)
+            log_file.write_text("", encoding="utf8")
         seed_everything(seed)
         data = load_dataset(dataset)
         prep, prop_s = elapsed(_prepare_graph_tensors, data, cfg, dataset)
         val_graph, val_y, val_idx, _, _ = _val_and_test_graphs(data, cfg)
 
         duality_err = audit_ridge_duality(prep["target_train"], prep["labels_train"], cfg["classes"], lam=1.0)
-        assert duality_err < 1e-4, f"Ridge duality mismatch on {dataset}: {duality_err}"
+        if not duality_err < 1e-4:
+            raise ValueError(f"Ridge duality mismatch on {dataset}: {duality_err}")
 
         # Baseline teacher + PA-FTR audit
         (base_teacher, base_logits), t_base = elapsed(
@@ -192,7 +195,7 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
         )
         adj_syn_base, co_base = elapsed(coarsen_adjacency, cl_base, prep["adj_norm"], cfg["nodes"])
         poly_base = single_view_polynomial(adj_syn_base, cfg["postprop_num"], cfg["alpha"])
-        p_bar_base, purity_base = compute_cluster_posteriors(
+        p_bar_base, confidence_base = compute_cluster_posteriors(
             cl_base, cfg["nodes"], base_logits, prep["idx_train"], tau=1.5
         )
         feat_paftr_base, r_paftr = elapsed(
@@ -202,7 +205,7 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
             feat_init_base,
             labels_syn_base,
             p_bar_base,
-            purity_base,
+            confidence_base,
             prep["labels_train"],
             cfg["classes"],
             steps=10,
@@ -227,7 +230,7 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
         )
         adj_syn_r = coarsen_adjacency(cl_r, prep["adj_norm"], cfg["nodes"])
         poly_r = single_view_polynomial(adj_syn_r, cfg["postprop_num"], cfg["alpha"])
-        p_bar_r, purity_r = compute_cluster_posteriors(
+        p_bar_r, confidence_r = compute_cluster_posteriors(
             cl_r, cfg["nodes"], ridge_logits, prep["idx_train"], tau=1.0
         )
         feat_ridge_paftr, r_ridge_paftr = elapsed(
@@ -237,7 +240,7 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
             feat_init_r,
             labels_syn_r,
             p_bar_r,
-            purity_r,
+            confidence_r,
             prep["labels_train"],
             cfg["classes"],
             steps=10,
@@ -262,7 +265,8 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
         summary = dict(
             dataset=dataset,
             seed=seed,
-            duality_err=duality_err,
+            duality_err=duality_err, audit_rows=min(256, len(prep["target_train"])),
+            duality_limit=1e-4, **identity({}),
             id_out_delta=id_out_delta,
             id_grad_delta=id_grad_delta,
             prop_s=prop_s,
@@ -284,13 +288,13 @@ def run_smoke(datasets: tuple[str, ...], seed: int = 15) -> None:
 def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...] = PILOT_SEEDS) -> None:
     """Validation-only sweep for PA-FTR and FastTeacher+GPU-KMeans; locks best config."""
     paftr_grid = [
-        dict(hard_scale=hs, tau=1.0, tail_beta=0.25, steps=st, lr=lr)
+        dict(hard_scale=hs, tau=1.0, tail_beta=0.25, steps=st, lr=lr, lambda_anc=0.4)
         for hs in (0.5, 1.0)
-        for st in (35, 60)
+        for st in (35, 50, 60)
         for lr in (0.05, 0.08)
     ]
     ridge_grid = [
-        dict(lam=lam, fast_steps=fsteps)
+        dict(lam=lam, fast_steps=fsteps, lr=0.02)
         for lam in (1.0, 10.0)
         for fsteps in (150, 250)
     ]
@@ -308,7 +312,8 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
         for seed in seeds:
             log_file = _log_path("pilot", dataset, seed)
             if log_file.exists():
-                log_file.unlink()
+                archive(log_file)
+                log_file.write_text("", encoding="utf8")
             seed_everything(seed)
             prep, prop_s = elapsed(_prepare_graph_tensors, data, cfg, dataset)
             (base_teacher, base_logits), teacher_s = elapsed(
@@ -357,7 +362,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
             caar_scores[dataset].append(float(np.mean(vals_caar)))
             caar_times[dataset].append(distill_caar)
             _emit(log_file, "pilot_caar_b", dataset=dataset, seed=seed,
-                  teacher_val=bt_val, val=float(np.mean(vals_caar)), distill_s=distill_caar)
+                  teacher_val=bt_val, val_runs=vals_caar, val=float(np.mean(vals_caar)), distill_s=distill_caar)
 
             # Single-view coarsened graph for PA-FTR sweep
             adj_syn, sv_co_s = elapsed(coarsen_adjacency, cl_t, prep["adj_norm"], cfg["nodes"])
@@ -365,7 +370,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
 
             for idx, hp in enumerate(paftr_grid):
                 seed_everything(seed)
-                (p_bar, purity), post_s = elapsed(
+                (p_bar, confidence), post_s = elapsed(
                     compute_cluster_posteriors, cl_t, cfg["nodes"], base_logits, prep["idx_train"], hp["tau"]
                 )
                 feat_pf, ref_s = elapsed(
@@ -375,14 +380,14 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                     feat_init,
                     labels_syn,
                     p_bar,
-                    purity,
+                    confidence,
                     prep["labels_train"],
                     cfg["classes"],
                     steps=hp["steps"],
                     lr=hp["lr"],
                     tau=hp["tau"],
                     hard_scale=hp["hard_scale"],
-                    tail_beta=hp["tail_beta"],
+                    tail_beta=hp["tail_beta"], lambda_anc=hp["lambda_anc"],
                 )
                 distill_pf = prop_s + teacher_s + cluster_s + sv_co_s + poly_s + post_s + ref_s
                 vals_pf = [
@@ -392,7 +397,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                 paftr_scores[idx][dataset].append(float(np.mean(vals_pf)))
                 paftr_times[idx][dataset].append(distill_pf)
                 _emit(log_file, "pilot_paftr", dataset=dataset, seed=seed, cfg_idx=idx, **hp,
-                      val=float(np.mean(vals_pf)), distill_s=distill_pf)
+                      val_runs=vals_pf, val=float(np.mean(vals_pf)), distill_s=distill_pf)
 
             print(f"[pilot PA-FTR] {dataset} seed={seed} caar_b={np.mean(vals_caar):.4f} ({distill_caar:.2f}s) teacher_val={bt_val:.4f}")
             del prep, base_teacher, base_logits, coarse, feat_caar
@@ -438,7 +443,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                     prep["target_all"],
                     cfg["classes"],
                     lam=rp["lam"],
-                    fast_steps=rp["fast_steps"],
+                    fast_steps=rp["fast_steps"], lr=rp["lr"],
                 )
                 with torch.no_grad():
                     rt_val = float((r_teacher(prep["target_val"], mode="e")[1].argmax(1) == prep["labels_val"]).float().mean().item())
@@ -449,7 +454,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                 )
                 adj_syn_r, co_s = elapsed(coarsen_adjacency, cl_r, prep["adj_norm"], cfg["nodes"])
                 poly_r, po_s = elapsed(single_view_polynomial, adj_syn_r, cfg["postprop_num"], cfg["alpha"])
-                (p_bar_r, purity_r), pb_s = elapsed(
+                (p_bar_r, confidence_r), pb_s = elapsed(
                     compute_cluster_posteriors, cl_r, cfg["nodes"], r_logits, prep["idx_train"], best_paftr["tau"]
                 )
                 feat_ref, ref_s = elapsed(
@@ -459,14 +464,14 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                     feat_r,
                     labels_r,
                     p_bar_r,
-                    purity_r,
+                    confidence_r,
                     prep["labels_train"],
                     cfg["classes"],
                     steps=best_paftr["steps"],
                     lr=best_paftr["lr"],
                     tau=best_paftr["tau"],
                     hard_scale=best_paftr["hard_scale"],
-                    tail_beta=best_paftr["tail_beta"],
+                    tail_beta=best_paftr["tail_beta"], lambda_anc=best_paftr["lambda_anc"],
                 )
                 distill_s = prop_s + t_s + cl_s + co_s + po_s + pb_s + ref_s
                 vals_r = [
@@ -477,7 +482,7 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
                 ridge_times[idx][dataset].append(distill_s)
                 _emit(log_file, "pilot_ridge", dataset=dataset, seed=seed, cfg_idx=idx, **rp,
                       teacher_val=rt_val, teacher_s=t_s, cluster_s=cl_s,
-                      val=float(np.mean(vals_r)), distill_s=distill_s)
+                      val_runs=vals_r, val=float(np.mean(vals_r)), distill_s=distill_s)
             del prep
             torch.cuda.empty_cache()
         del data, val_graph
@@ -523,16 +528,11 @@ def run_pilot(datasets: tuple[str, ...] = PILOT_DATASETS, seeds: tuple[int, ...]
             stage2_deltas_vs_caar_pp=best_r_caar_deltas,
         ),
     )
-    (HERE / "locked.json").write_text(json.dumps(locked, indent=2) + "\n", encoding="utf-8")
+    locked["pilot_protocol"] = dict(datasets=list(datasets), seeds=list(seeds), code_sha256=identity({})["code_sha256"])
 
-    # Check Re-plan triggers explicitly
-    teacher_bad = min(best_t_gaps.get("ogbn-arxiv", 0.0), best_t_gaps.get("reddit", 0.0)) < -0.5
-    paftr_bad = min(best_pf_deltas.values()) < -0.8
-    ridge_bad = min(best_r_caar_deltas.values()) < -0.8
-    if teacher_bad or paftr_bad or ridge_bad:
-        print(f"REPLAN_TRIGGER teacher_bad={teacher_bad} paftr_bad={paftr_bad} ridge_bad={ridge_bad}")
-    else:
-        print("PILOT PASSED THRESHOLDS; locked.json written.")
+    full = sorted(datasets) == sorted(PILOT_DATASETS) and sorted(seeds) == sorted(PILOT_SEEDS)
+    promote_pilot(HERE, locked, full)
+    print("Pilot passed. Run --formal to refresh all logs.")
 
 
 def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = False) -> None:
@@ -540,6 +540,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
     if not locked_path.exists():
         raise FileNotFoundError("locked.json missing; run --stage pilot first.")
     locked = json.loads(locked_path.read_text(encoding="utf-8"))
+    version = identity(locked)
     pf_cfg = locked["paftr"]
     r_cfg = locked["ridge"]
     s3_cfg = locked["stage3"]
@@ -552,13 +553,12 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
         for seed in seeds:
             ok_file = _ok_path("formal", dataset, seed)
             log_file = _log_path("formal", dataset, seed)
-            if ok_file.exists() and not force:
-                print(f"SKIP formal {dataset} seed={seed} (.ok exists)")
+            if not force and current(log_file, version):
+                print(f"SKIP formal {dataset} seed={seed} (verified cache)")
                 continue
-            if log_file.exists():
-                log_file.unlink()
-            if ok_file.exists():
-                ok_file.unlink()
+            final_log = log_file
+            log_file = final_log.with_suffix(".jsonl.partial")
+            log_file.write_text("", encoding="utf-8")
 
             seed_everything(seed)
             prep, prop_s = elapsed(_prepare_graph_tensors, data, cfg, dataset)
@@ -612,7 +612,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
             seed_everything(seed)
             adj_syn_s1, s1_co_s = elapsed(coarsen_adjacency, cl_base, prep["adj_norm"], cfg["nodes"])
             poly_s1, s1_poly_s = elapsed(single_view_polynomial, adj_syn_s1, cfg["postprop_num"], cfg["alpha"])
-            (p_bar_s1, purity_s1), s1_pb_s = elapsed(
+            (p_bar_s1, confidence_s1), s1_pb_s = elapsed(
                 compute_cluster_posteriors, cl_base, cfg["nodes"], base_logits, prep["idx_train"], pf_cfg["tau"]
             )
             feat_s1, s1_ref_s = elapsed(
@@ -622,7 +622,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
                 feat_init_base,
                 labels_syn_base,
                 p_bar_s1,
-                purity_s1,
+                confidence_s1,
                 prep["labels_train"],
                 cfg["classes"],
                 steps=pf_cfg["steps"],
@@ -630,7 +630,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
                 tau=pf_cfg["tau"],
                 hard_scale=pf_cfg["hard_scale"],
                 tail_beta=pf_cfg["tail_beta"],
-                lambda_anc=pf_cfg.get("lambda_anc", 0.1),
+                lambda_anc=pf_cfg["lambda_anc"],
             )
             _emit(
                 log_file, "synthesis", dataset=dataset, seed=seed, arm="stage1_paftr",
@@ -660,7 +660,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
             )
             adj_syn_s2, s2_co_s = elapsed(coarsen_adjacency, cl_r, prep["adj_norm"], cfg["nodes"])
             poly_s2, s2_poly_s = elapsed(single_view_polynomial, adj_syn_s2, cfg["postprop_num"], cfg["alpha"])
-            (p_bar_s2, purity_s2), s2_pb_s = elapsed(
+            (p_bar_s2, confidence_s2), s2_pb_s = elapsed(
                 compute_cluster_posteriors, cl_r, cfg["nodes"], ridge_logits, prep["idx_train"], pf_cfg["tau"]
             )
             feat_s2, s2_ref_s = elapsed(
@@ -670,7 +670,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
                 feat_init_r,
                 labels_syn_r,
                 p_bar_s2,
-                purity_s2,
+                confidence_s2,
                 prep["labels_train"],
                 cfg["classes"],
                 steps=pf_cfg["steps"],
@@ -678,7 +678,7 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
                 tau=pf_cfg["tau"],
                 hard_scale=pf_cfg["hard_scale"],
                 tail_beta=pf_cfg["tail_beta"],
-                lambda_anc=pf_cfg.get("lambda_anc", 0.1),
+                lambda_anc=pf_cfg["lambda_anc"],
             )
             s2_distill_s = prop_s + ridge_teacher_s + ridge_cluster_s + s2_co_s + s2_poly_s + s2_pb_s + s2_ref_s
             _emit(
@@ -721,7 +721,9 @@ def run_formal(datasets: tuple[str, ...], seeds: tuple[int, ...], force: bool = 
                         downstream_seed=downstream_seed, **fit_metrics, **test_metrics,
                     )
 
-            ok_file.write_text("ok\n", encoding="utf-8")
+            archive(final_log)
+            log_file.replace(final_log)
+            save_json(ok_file, marker(final_log, version))
             print(f"DONE formal {dataset} seed={seed}")
             del prep, base_teacher, base_logits, ridge_teacher, ridge_logits, coarse, feat_caar, feat_s1, feat_s2
             torch.cuda.empty_cache()

@@ -6,23 +6,23 @@
 
 ## 一、摘要（Executive Summary）
 
-ClustGDD 原方法在大型圖（`ogbn-arxiv`、`reddit`、`flickr`）上的蒸餾耗時主要集中於 **CAAR 特徵精煉（44%–94%）**、**千輪全圖線性教師預訓練**與 **CPU 端均衡分群（10–13 秒）**。我們提出 **FastClustGDD** 三階段改進方法，在不修改上游資料切分與下游 GCN 架構的前提下：
+本研究以相同的 600 epoch 下游 GCN 預算比較四種蒸餾設定。優化基線 CAAR-B 的特徵精煉占五個資料集蒸餾時間的 34%–95%，其中三個大型圖為 34%–57%。在 ogbn-arxiv 與 Reddit，這條基線的 CPU 均衡分群另需約 10–13 秒。FastClustGDD 分別改變特徵精煉、教師初始化與分群方式。
 
-1. **五資料集全面通過**：在放寬判定門檻（配對平均 $\Delta\text{ACC} \ge -1.0\text{ pp}$ 且顯著省時）下，完整蒸餾方案（階段二 `stage2_ridge_paftr`）於 **5 個資料集 5/5 全數通過**。
-2. **蒸餾速度大幅提升 2.9×–35.0×（省時 65.3%–97.1%）**：
-   - `cora`：`13.949s → 0.398s`（**35.0×**，ACC **+2.768 pp**）
-   - `flickr`：`24.147s → 1.110s`（**21.8×**，ACC **-0.022 pp**）
-   - `ogbn-arxiv`：`49.276s → 2.501s`（**19.7×**，ACC **+0.513 pp**）
-   - `reddit`：`46.078s → 8.837s`（**5.2×**，ACC **-0.075 pp**）
-   - `citeseer`：`1.031s → 0.358s`（**2.9×**，ACC **-0.964 pp**）
-3. **下游訓練減半（階段三）**：將下游 GCN 從 600 epoch 縮短為 **300 epoch 硬標籤訓練（`stage3_gcn300_hard`）**，單次下游耗時減半。**公平收斂對照顯示**：在 `flickr`、`ogbn-arxiv`、`reddit` 上，原版 `CAAR-B` 縮至 300 epoch 同樣幾乎不掉點，因此 `600 → 300` 主要是**對雙方皆適用的正交訓練預算縮減**（而非我方獨有的收斂加速）；但於 `cora` 上我方確實將達標輪數從 `174.5 ep (76%)` 加速至 `48.6 ep (100%)`，在同為 300 epoch 下領先基線 **+3.79 pp**。整體蒸餾＋5 次下游端到端省時達 **78.7%–90.9%**。
-4. **獨立重現包隨附**：所有程式碼、正式 JSONL 日誌、環境鎖定檔與自動驗證腳本已打包至 `fastgdd_repro_pkg.tar.gz`，支援免 GPU 重算報表圖表及完整 GPU 重跑。
+1. **五個資料集平均準確率達標且符合省時條件**：在判定門檻（相較 `CAAR-B` 配對平均 $\Delta\text{ACC} \ge -1.0\text{ pp}$ 且顯著省時）下，完整蒸餾方案（階段二 `stage2_ridge_paftr`）符合五組的平均值門檻。Citeseer 平均差 −0.964 pp，95% 信賴區間 [−1.778, −0.150] pp 跨過 −1 pp，尚無法證明所有資料集均具統計非劣性。相對 Original，ogbn-arxiv 與 Reddit 的測試準確率分別提高 **2.603 pp** 與 **3.830 pp**。
+2. **蒸餾速度大幅提升 1.8×–43.3×（相對原版，省時 45.2%–97.7%）／2.9×–35.0×（相對 `CAAR-B`，省時 65.3%–97.1%）**：
+   - `cora`：原版 `17.261s`／`CAAR-B` `13.949s` → **`0.398s`**（**43.3×** vs 原版 / **35.0×** vs `CAAR-B`，ACC **-1.000 pp** / **+2.768 pp**）
+   - `flickr`：原版 `25.212s`／`CAAR-B` `24.147s` → **`1.110s`**（**22.7×** vs 原版 / **21.8×** vs `CAAR-B`，ACC **-0.646 pp** / **-0.022 pp**）
+   - `ogbn-arxiv`：原版 `43.425s`／`CAAR-B` `49.276s` → **`2.501s`**（**17.4×** vs 原版 / **19.7×** vs `CAAR-B`，ACC **+2.603 pp** / **+0.513 pp**）
+   - `reddit`：原版 `44.437s`／`CAAR-B` `46.078s` → **`8.837s`**（**5.0×** vs 原版 / **5.2×** vs `CAAR-B`，ACC **+3.830 pp** / **-0.075 pp**）
+   - `citeseer`：原版 `0.654s`／`CAAR-B` `1.031s` → **`0.358s`**（**1.8×** vs 原版 / **2.9×** vs `CAAR-B`，ACC **-0.156 pp** / **-0.964 pp**）
+3. **下游訓練減半（階段三，正交預算選項）**：將下游 GCN 從 600 epoch 縮短為 **300 epoch 硬標籤訓練（`stage3_gcn300_hard`）**，單次下游耗時減半。**公平收斂對照顯示**：在 `flickr`、`ogbn-arxiv`、`reddit` 上，優化基線 `CAAR-B` 縮至 300 epoch 同樣幾乎不掉點，因此 `600 → 300` 主要是**對雙方皆適用的正交訓練預算縮減**（而非我方獨有的收斂加速）；在 Cora 上，CAAR-B 與 Stage 2 分別有 19/25、25/25 次達標，僅計達標者的平均輪數為 174.5、48.6 輪，在同為 300 epoch 下領先基線 **+3.79 pp**。於 4 個通過階段三的資料集（排除 `citeseer`）上，蒸餾＋5 次下游端到端省時達 **78.7%–90.9%**（`citeseer` 保留 600 epoch 時階段二端到端省時為 **18.6%**）。
+4. **獨立重現包隨附**：所有程式碼（含原版基準與簡報建置腳本）、正式 JSONL/JSON 日誌、環境鎖定檔與自動驗證腳本已收錄於本重現包，支援免 GPU 重算報表圖表、重編投影片及完整 GPU 重跑。
 
 ---
 
-## 二、原論文 ClustGDD 瓶頸拆解
+## 二、CAAR-B 瓶頸拆解
 
-我們以已加入「驗證降頻（interval-5）＋CAAR 多項式預計算＋自環捷徑（Identity Shortcut）」的加速版 **CAAR-B** 作為強基線（種子 15–19 實測平均值）：
+CAAR-B 在上游方法的基礎上，加入類別內 CPU 均衡分群、驗證降頻、CAAR 傳播多項式預計算和下游單位矩陣捷徑。下表列出種子 15–19 的平均值。
 
 | 資料集 | 合成節點數 | 類別數 | CAAR-B 蒸餾總計 | 教師預訓練 | CPU 均衡分群 | 多視圖稀疏化 | CAAR 特徵精煉 | 單次下游 (600ep) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -33,10 +33,10 @@ ClustGDD 原方法在大型圖（`ogbn-arxiv`、`reddit`、`flickr`）上的蒸�
 | `reddit` | 76 | 41 | 46.078s | **11.372s (25%)** | **9.894s (21%)** | **4.114s (9%)** | **15.518s (34%)** | 0.662s |
 
 從拆解表可看出四個結構性浪費：
-1. **CAAR 重複從頭訓練線性分類器**：Stage 1 已訓練完教師，Stage 3 卻丟棄教師重新在全圖與多個稀疏視圖上優化 `600–2000` 步（占蒸餾 34%–95%）。
-2. **多視圖類別稀疏化 (`attaw`)**：對 $C$ 個類別各自建立稀疏子圖（`reddit` 41 個視圖耗時 `4.114s`），但先前消融證實對固定教師精煉增益極小。
-3. **CPU Python 迴圈均衡分群**：原版 `balanced_kmeans` 在每輪 Lloyd 迭代中對最多 16 萬筆節點執行純 Python 貪婪指派迴圈，導致 `ogbn-arxiv` 與 `reddit` 分群耗時高達 `9.9s–12.6s`。
-4. **千輪線性教師預訓練**：原版模型設定 `with_relu=False, with_bn=False`（實質為兩層線性模型），卻在全圖上跑 `800–2000` epoch 並逐輪評估。
+1. **分類器重訓**。原方法在第一階段訓練 FC1，第二階段另建 FC2，並以原圖及多個類別視圖共同更新。CAAR-B 保留這個設計，精煉步數依資料集為 80–2000。
+2. **多視圖稀疏化**。Reddit 需建立 41 個類別視圖，平均耗時 4.114 秒。
+3. **CPU 均衡分群**。CAAR-B 在每個預測類別內循序指派容量。ogbn-arxiv 與 Reddit 分群分別耗時 12.607 與 9.894 秒。Original 採用一般 K-means 或 MiniBatchKMeans。
+4. **教師訓練預算**。Cora、Citeseer、Flickr、ogbn-arxiv、Reddit 依序為 80、120、2000、1000、800 epochs。Ridge-SVD 固定微調 250 步，前兩組步數增加，實際效益應看耗時。
 
 ---
 
@@ -44,7 +44,7 @@ ClustGDD 原方法在大型圖（`ogbn-arxiv`、`reddit`、`flickr`）上的蒸�
 
 ```mermaid
 flowchart LR
-    A["原版加速基線 CAAR-B<br/>arxiv 49.3s / reddit 46.1s"] --> B["Stage 1: 800-2000ep 全圖教師<br/>(6-11s)"]
+    A["優化基線 CAAR-B<br/>arxiv 49.3s / reddit 46.1s"] --> B["教師預訓練 800–1000 epochs<br/>約 7–11s"]
     B --> C["CPU 均衡分群<br/>(10-13s)"]
     C --> D["C 類別稀疏視圖 + 重頭 CAAR<br/>(16-28s)"]
     D --> E["下游 GCN 600ep<br/>(0.5-1.4s)"]
@@ -56,19 +56,19 @@ flowchart LR
 ```
 
 ### 階段一：`PA-FTR`（後驗錨定快速特徵精煉）＋單一粗化視圖
-直接複用固定教師並對合成節點施加硬標籤 NLL（如先前 `frozen-teacher-v1`）會在雜訊高的 `flickr` 過度自信（ACC 掉超過 `1.0 pp`）。**PA-FTR** 以單一粗化鄰接矩陣多項式 $M = (1-\alpha)\sum_{t=0}^{T_{\text{post}}-1}\alpha^t (A'_{\text{syn}})^t$ 取代 $C$ 個稀疏視圖，並依每個群的訓練節點平均軟後驗 $\bar{p}_k$ 與純度 $u_k = \max_c \bar{p}_{k,c}$ 設計純度感知雙目標損失：
+**PA-FTR** 以單一粗化鄰接矩陣多項式 $M = (1-\alpha)\sum_{t=0}^{T_{\text{post}}-1}\alpha^t (A'_{\text{syn}})^t$ 取代 $C$ 個稀疏視圖，以 RMS 縮放殘差參數化精煉特徵 $X_{\text{final}} = X' + s\Delta$，並依各群的平均教師後驗（優先使用訓練成員，若無則使用全群） $\bar{p}_k$ 與教師信心 $u_k = \max_c \bar{p}_{k,c}$ 設計教師信心加權雙目標損失。
 
-$$\mathcal{L}_{\text{PA-FTR}}(\Delta X') = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 - \gamma_k)\, \tau^2 D_{\text{KL}}\big(\bar{p}_k \,\|\, p_\theta(X'_k)\big) + \gamma_k w_{y_k}\, \text{CE}\big(y_k, p_\theta(X'_k)\big) \Big] + \lambda_{\text{anc}} \|\Delta X'\|_F^2$$
+$$\mathcal{L}_{\text{PA-FTR}}(\Delta) = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 - \gamma_k)\, \tau^2 D_{\text{KL}}\big(\bar{p}_k \,\|\, p_\theta^{(\tau)}(\tilde{X}_k)\big) + \gamma_k w_{y_k}\, \text{CE}\big(y_k, p_\theta(\tilde{X}_k)\big) \Big] + \lambda_{\text{anc}}\,\text{mean}(\Delta^2)$$
 
-其中 $\gamma_k = \text{clamp}(\text{hard\_scale} \cdot u_k, 0, 1)$ 讓低純度群自動保留軟後驗不確定度、高純度群保留判別力；搭配餘弦學習率退火與特徵錨定項 $\lambda_{\text{anc}}$，僅需 **50 步**（`< 0.09s`）即可收斂。
+其中 $s=\max(\mathrm{RMS}(X'),10^{-8})$，$\tilde X=M(X'+s\Delta)$。教師信心 $u_k$ 決定 $\gamma_k=0.5u_k\le0.5$，類別權重另乘在 CE 上。固定教師只更新殘差，預計算後的 50 步不必再走訪原圖。每步仍需 $O(n'^2d)$ 的密集傳播及教師前向、輸入梯度計算。
 
 ### 階段二：`Ridge-SVD` 暖啟動教師 ＋ `GPU Sinkhorn-OT` 均衡分群
 1. **Ridge-SVD 暖啟動兩層線性教師（`train_fast_teacher`）**：
-   - 在傳播後訓練特徵 $Z_{\text{train}}$ 上於 GPU 求解閉式脊回歸 $(W_0, b_0)$（按 $N_{\text{train}} \ge d$ 自動切換原始或對偶形式，誤差 $< 5 \times 10^{-14}$）。
-   - 透過精簡 SVD $W_0 = U\Sigma V^\top$ 將低秩解寫入與原版同構的兩層 Dropout 線性網路，再於**僅限訓練節點**上執行 **250 步**餘弦退火 CE 微調（`lr=0.02`），教師驗證精度追平原版（偏差 $< 0.2\text{ pp}$），時間從 `6–11s` 降至 `0.6–3.5s`。
+   - 在傳播後訓練特徵 $Z_{\text{train}}$ 上於 GPU 求解閉式脊回歸 $(W_0, b_0)$（按 $N_{\text{train}} \ge d$ 自動切換原始或對偶形式）。數值審計最多取前 256 筆訓練資料，以 float64 比較兩解的最大絕對差，程式要求差值小於 $10^{-4}$。封存結果未附當時的逐資料集審計值。
+   - 在隱層寬度足以容納 $\operatorname{rank}(W_0)$ 時，將 $U\sqrt{\Sigma}$ 和 $\sqrt{\Sigma}V^\top$ 寫入兩層權重，第二層加入截距。推論時關閉 ReLU、BN 與 dropout，SVD 區塊可表達脊迴歸解，但兩層其餘通道保留標準差 0.001 的隨機權重，因此完整初始映射為近似值。再對訓練節點微調 250 步。大型圖教師階段由 5.8–11.4 秒降至 0.65–3.49 秒。
 2. **GPU Log-Space Sinkhorn-OT 均衡分群（`gpu_class_kmeans`）**：
-   - 依據論文 Theorem 3.1，分群大小變異數（`size_cv`）對冷凝品質至關重要（消融驗證：若移除均衡約束，`ogbn-arxiv` 驗證精度暴跌 `3.86 pp`）。
-   - 我們在各預測類別內先以 GPU K-Means++ 取得中心，再執行 6 輪 **Log-Space Sinkhorn-Knopp** 雙隨機輸送指派，在維持相同 `size_cv` 的前提下將分群時間從 `9.9s–12.6s` 壓縮至 **`0.04s–0.22s`（最高提速 76×）**。
+   - 在每個預測類別內，以平方距離構造 $K=\exp(-D/\varepsilon)$，透過 $Q=\mathrm{diag}(u)K\mathrm{diag}(v)$ 使列和接近 1、欄和接近該類節點數除以群數。這呼應 Theorem 3.1 的均衡動機。argmax 與空群修補後不保證嚴格容量。
+   - GPU K-means++ 暖啟動後進行 6 輪，每輪 20 步 log-space Sinkhorn。ogbn-arxiv、Reddit 的分群階段分別降至 0.165、0.219 秒，Flickr 降至 0.039 秒。Stage 2 同時更換教師，這些是各流程的實測時間。
 
 ### 階段三：下游快速訓練（`300 epoch` 硬／軟標籤消融）
 承接 Identity Shortcut（`adj=None` 直接線性層乘法）與每 5 epoch 驗證降頻，將下游 GCN 訓練減半為 **300 epoch**，並對比硬標籤 CE（`stage3_gcn300_hard`）與混合群級軟後驗 KL（`stage3_gcn300_soft`）。
@@ -77,15 +77,30 @@ $$\mathcal{L}_{\text{PA-FTR}}(\Delta X') = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 
 
 ## 四、實驗設定與判定標準
 
-- **嚴格資料切分**：超參數搜尋僅在獨立驗證集 Pilot（`reddit`、`flickr`、`ogbn-arxiv`，種子 `21, 22`）完成並鎖定於 `fastgdd/locked.json`（`PA-FTR`: `hard_scale=0.5, tau=1.0, tail_beta=0.25, steps=50, lr=0.08, lambda_anc=0.4`；`Ridge`: `lam=1.0, fast_steps=250, lr=0.02`），完全不碰測試集。
-- **正式測試（Formal）**：五個資料集 × 種子 `15–19` × 每種子 **5 次配對**下游 GCN 初始化，計算 95% 配對 t 信賴區間。
+- **參數來源**。Pilot 設計使用 Reddit、Flickr、ogbn-arxiv 驗證集與種子 21、22。正式設定見 `fastgdd/locked.json`（`PA-FTR`: `hard_scale=0.5, tau=1.0, tail_beta=0.25, steps=50, lr=0.08, lambda_anc=0.4`；`Ridge`: `lam=1.0, fast_steps=250, lr=0.02`）。舊版搜尋程式只列 35、60 步，錨定權重預設 0.1，與封存的 50 步、0.4 不同。包內只有 Pilot 摘要，無法追溯完整選參過程。新版搜尋已涵蓋正式設定，尚未重跑。
+- **配對單位**。每個蒸餾種子（15–19）先平均五次下游結果，再對五個種子差值計算配對 t 區間。尾類召回率按訓練頻率取最低的 ⌊類別數/4⌋ 類，排除沒有測試樣本的類別後平均。
 - **通過判定門檻**：配對平均 $\Delta\text{ACC} \ge -1.0\text{ pp}$，且蒸餾省時或 5 次端到端省時 95% CI 下限 $> 0\text{ s}$。
 
+Citeseer 的 Stage 2 相對 CAAR-B 為 −0.964 pp，95% CI [−1.778, −0.150]。平均值符合專案門檻，但區間跨過 −1 pp，無法據此證明五組都符合統計非劣性。
 ---
 
 ## 五、五資料集正式實驗結果與消融分析
 
 ![FastClustGDD 蒸餾耗時與測試集 ACC 差值總覽](fastgdd/fig_summary.png)
+
+### 0. 四組對照總覽（`Original ClustGDD` vs `CAAR-B` vs `Stage 1` vs `Stage 2`，同為 600-epoch 下游 GCN）
+
+Original 使用上游蒸餾程式與共用評估器，下游訓練使用正規化粗化圖。CAAR-B、Stage 1、Stage 2 使用單位矩陣。Original 對照比較完整流程；CAAR-B 到 Stage 1 衡量整套 PA-FTR；Stage 1 到 Stage 2 同時改教師和分群。Original 的分群計時只涵蓋 fit，傳播時間為第一階段扣除教師與分群後的餘額，跨流程宜比較總耗時。Original 逐種子結果見 [original_results.json](fastgdd/original_results.json)。
+
+| 資料集 | Original ClustGDD (s / ACC%) | CAAR-B 工程基線 (s / ACC%) | Stage 1 PA-FTR (s / ACC%) | Stage 2 FastClustGDD (s / ACC%) | Stage 2 vs Original | Stage 2 vs CAAR-B |
+| --- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `cora` | 17.261 s / 80.416% | 13.949 s / 76.648% | 0.778 s / 79.056% | **0.398 s / 79.416%** | **43.3×** (−1.000 pp) | **35.0×** (+2.768 pp) |
+| `citeseer` | 0.654 s / 72.536% | 1.031 s / 73.344% | 0.737 s / 72.668% | **0.358 s / 72.380%** | **1.8×** (−0.156 pp) | **2.9×** (−0.964 pp) |
+| `flickr` | 25.212 s / 46.337% | 24.147 s / 45.713% | 10.459 s / 46.123% | **1.110 s / 45.691%** | **22.7×** (−0.646 pp) | **21.8×** (−0.022 pp) |
+| `ogbn-arxiv` | 43.425 s / 63.558% | 49.276 s / 65.647% | 20.953 s / 66.388% | **2.501 s / 66.161%** | **17.4×** (**+2.603 pp**) | **19.7×** (+0.513 pp) |
+| `reddit` | 44.437 s / 87.302% | 46.078 s / 91.208% | 26.422 s / 91.138% | **8.837 s / 91.133%** | **5.0×** (**+3.830 pp**) | **5.2×** (−0.075 pp) |
+
+Original 封存資料含 25 筆種子摘要，未附 125 次下游訓練的逐次明細。以下五組正式日誌另計。
 
 ### 1. 主結果總表（各階段相較 `CAAR-B` 基線）
 
@@ -112,6 +127,8 @@ $$\mathcal{L}_{\text{PA-FTR}}(\Delta X') = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 
 | **reddit** | 階段二 FastClustGDD | 91.133 [90.915, 91.350] | 85.751 | 67.816 | **8.837** | **80.8% (5.2×)** | 0.661 | 12.144 (75.4%) | **通過** |
 | **reddit** | 階段三 (300ep 硬標籤) | 90.940 [90.655, 91.226] | 85.226 | 65.358 | 8.837 | **80.8%** | **0.334** | **10.505 (78.7%)** | **通過** |
 
+> Cora 與 Citeseer 的每一類各有 20 筆訓練資料。同頻時依類別編號穩定排序，這兩組的尾類欄位只代表類別 0 的召回率，不能用來判斷長尾效果。
+
 ### 2. 蒸餾子階段耗時拆解（平均值，秒）
 
 | 資料集 | 方法 | 特徵傳播 | 教師訓練 | 均衡分群 | 稀疏視圖 | 粗化/多項式 | 特徵精煉 | 蒸餾總計 |
@@ -124,12 +141,12 @@ $$\mathcal{L}_{\text{PA-FTR}}(\Delta X') = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 
 | `reddit` | `stage2_ridge_paftr` | 5.067 | **3.487** | **0.219** | 0.000 | 0.010 | **0.054** | **8.837** |
 
 ### 3. 階段三（300 epoch 下游訓練）：硬標籤 vs 軟標籤結論
-- **硬標籤 300 epoch（推薦）**：下游單次訓練時間減半，在 `cora`、`flickr`、`ogbn-arxiv`、`reddit` 均通過門檻（平均 $\Delta\text{ACC} \in [-0.267, +2.704]\text{ pp}$）。僅在訓練節點極少（120 節點）的 `citeseer` 需保留 600 epoch（300 epoch 會掉 `-5.984 pp`）。
-- **軟標籤 300 epoch（不推薦）**：僅在 `cora`（+2.852 pp）與 `flickr`（+0.065 pp, Macro-F1 +1.392 pp）有效，但在多類別大圖上顯著退化（`ogbn-arxiv` `-1.817 pp`、`reddit` `-4.511 pp`、`citeseer` `-16.628 pp`），顯示群級高熵軟標籤會稀釋 40+ 類的下游判別邊界。
+- **硬標籤 300 epoch（額外預算選項）**：下游單次訓練時間減半，在 `cora`、`flickr`、`ogbn-arxiv`、`reddit` 均通過門檻（相較 `CAAR-B` 平均 $\Delta\text{ACC} \in [-0.267, +2.704]\text{ pp}$）。僅在訓練節點極少（120 節點）的 `citeseer` 需保留 600 epoch（300 epoch 相對階段二 600 epoch 會掉 `-5.020 pp`，相對 `CAAR-B` 600 epoch 掉 `-5.984 pp`）。
+- **軟標籤 300 epochs**。統一以 CAAR-B 600 epochs 為基準，Cora、Flickr、ogbn-arxiv、Reddit、Citeseer 的平均 ACC 差依序為 +2.852、+0.065、−1.304、−4.586、−17.592 pp。僅前兩組達標。
 
 ### 4. 下游 300 vs 600 epoch 公平收斂對照（`600 → 300` 是否為方法貢獻？）
 
-為避免「只縮短我方輪數、未測試原版 300 epoch」的不公平比較，我們在相同種子（15–19 × 5 次下游）與學習率排程（`iters // 2` 降 10×）下，同時實測 `CAAR-B (300ep)` 與 `FastClustGDD (300ep)`，並記錄 0–600 epoch 驗證集收斂曲線：
+為避免「只縮短我方輪數、未測試 CAAR-B 300 epoch」的不公平比較，我們在相同種子（15–19 × 5 次下游）與學習率排程（`iters // 2` 降 10×）下，同時實測 `CAAR-B (300ep)` 與 `FastClustGDD (300ep)`，並記錄 0–600 epoch 驗證集收斂曲線：
 
 ![CAAR-B 與 FastClustGDD 在五資料集上的 0–600 epoch 驗證集收斂曲線](fastgdd/fig_convergence.png)
 
@@ -141,33 +158,42 @@ $$\mathcal{L}_{\text{PA-FTR}}(\Delta X') = \frac{1}{n'}\sum_{k=1}^{n'} \Big[ (1 
 | `ogbn-arxiv` | 65.69 → 65.62 | -0.07 | 66.21 → **66.20** | **-0.02** | **+0.58 pp** | 102.2 ep (100%) → 165.3 ep (68%) |
 | `reddit` | 91.25 → 91.18 | -0.06 | 91.03 → 90.87 | -0.16 | -0.31 pp | 108.2 ep (100%) → **91.8 ep (100%)** |
 
-> 註：達標輪數定義為在 600ep 訓練過程中，驗證集首次達到「`CAAR-B (600ep)` 平均最佳驗證 ACC − 0.5 pp」的平均 epoch 數與 25 次 run 達標率（詳見 `fastgdd/convergence_results.json`）。
+> 註：達標輪數定義為在 600ep 訓練過程中，驗證集首次達到「`CAAR-B (600ep)` 平均最佳驗證 ACC − 0.5 pp」的平均 epoch 數（只計成功達標者）與 25 次 run 達標率（詳見 `fastgdd/convergence_results.json`）。因 `convergence_check.py` 獨立重新合成圖並重置隨機種子，各資料集 600ep ACC 與主表（`results.json`）間存在輕微數值波動（如 `cora` `79.97%` vs `79.42%`）。
 
 **公平判定結論**：
-1. **核心方法貢獻應鎖定在「同為 600 epoch 下的蒸餾加速（2.9×–35.0×）」**，而非將 `600 → 300` 宣稱為整體收斂加速：在 `flickr`、`ogbn-arxiv`、`reddit` 上，原版 `CAAR-B` 只跑 300 epoch 同樣幾乎不掉點（`+0.00 / -0.07 / -0.06 pp`），且在 `citeseer` 上兩者皆掉 `4.4–5.0 pp`。因此 `600 → 300` 主要是**對兩者皆適用的正交下游預算縮減**。
-2. **局部收斂加速證據**：唯獨在 **`cora`** 上，FastClustGDD 明確縮短了達標輪數 **3.6×**（`48.6 ep` vs `174.5 ep`），且在同為 300ep 條件下大幅領先基線 **+3.79 pp**（`reddit` 達標輪數亦略快於基線：`91.8` vs `108.2 ep`）。
+1. **核心方法貢獻應鎖定在「同為 600 epoch 下的蒸餾加速（2.9×–35.0×）」**，而非將 `600 → 300` 宣稱為整體收斂加速：在 `flickr`、`ogbn-arxiv`、`reddit` 上，優化基線 `CAAR-B` 只跑 300 epoch 同樣幾乎不掉點（`+0.00 / -0.07 / -0.06 pp`），且在 `citeseer` 上兩者皆掉 `4.4–5.0 pp`。因此 `600 → 300` 主要是**對兩者皆適用的正交下游預算縮減**。
+2. **Cora 的達標情況**。CAAR-B 有 19/25 次達標，達標者平均需 174.5 輪。Stage 2 有 25/25 次達標，平均需 48.6 輪。兩組納入平均的次數不同，不能把輪數比當成所有訓練的加速倍數。Citeseer 的達標率更從 80% 降到 20%，只看平均輪數會忽略未達標的訓練。
 
 ---
 
 ## 六、已知限制與後續討論點
 
-1. **`reddit` 尾類 Recall 下降（`79.391% → 67.816%`）**：配對消融證實此差距來自階段一 `PA-FTR`（`67.259%`），而非階段二 Ridge 或 Sinkhorn-OT（`stage2 vs stage1` 尾類 Recall 反而為 `+0.558 pp`）。雖然整體 ACC（`-0.075 pp`）與 Macro-F1（`-0.515 pp`）影響極微，後續若要針對不平衡尾類補強，可在 PA-FTR 對尾類保留更高權重或調整教師預測溫度校準。
-2. **`reddit` 剩餘特徵傳播耗時（`5.067s`）**：階段二完成後，`reddit` 8.837s 總蒸餾時間中有 **57%（5.067s）** 花在資料預備的 `scipy` CPU 稀疏圖正規化（`utils.normalize_adj_tensor`）。若後續改寫為純 PyTorch GPU 稀疏計算，預期可再將 `reddit` 總蒸餾壓縮至 **~4 秒**。
+1. **尾類召回率**。Reddit 從 Original 的 45.088% 到 CAAR-B 的 79.391%，Stage 1 和 Stage 2 分別為 67.259% 和 67.816%。下降主要出現在 Stage 1，但這一步同時更換視圖、教師更新方式、損失與步數，尚無法判定個別原因。 Flickr 的 Stage 2 準確率為 45.691%，Macro-F1 僅 14.910%，尾類召回率從 CAAR-B 的 0.027% 降至 0.000%。兩組對少數類的辨識能力都有限。
+2. **計時邊界**。Reddit 的資料準備與傳播合計 5.067 秒，占 Stage 2 的 57%。尚未分離正規化、搬移和傳播各自的成本。
+3. **待驗證假設**。要區分圖結構、教師及分群的獨立效果，需固定其他條件分別切換。包內未附移除均衡約束的原始紀錄，故不主張其獨立效果量。
 
 ---
 
 ## 七、重現包使用方式（給組員）
 
-我們已將完整實驗程式碼、環境鎖定檔、五資料集正式日誌與自動化腳本打包至 `fastgdd_repro_pkg.tar.gz`（解壓後見 `fastgdd_repro_pkg/README.md`）：
+我們已將完整實驗程式碼、環境鎖定檔、五資料集正式日誌、原版基準與簡報建置腳本整理於本重現包（詳見 [README.md](readme.md)）：
 
-- **不需 GPU 立即重算報表與圖表**：
+- **不需 GPU 立即重算報表、圖表與重編簡報**：
   ```bash
   bash run.sh --recompute-only
+  bash run.sh --slides                  # 由封存母版與 JSON 重編 31 頁 FastClustGDD_Group2_v2.pptx（需 python-pptx）
   ```
-- **從頭重跑（準備環境與大型資料集後執行 Smoke / Formal）**：
+- **從頭重跑（準備環境與大型資料集後執行 Smoke / Formal / Original / Convergence）**：
   ```bash
   bash setup-env.sh
   bash prepare-data.sh --link-only /path/to/existing/data   # 或依 README 指示下載
   bash run.sh --smoke-only cora
-  bash run.sh --formal
+  bash run.sh --formal --force          # 在副本中從頭重跑，略過快取檢查並重新訓練全部種子
+  bash run.sh --original                # 上游蒸餾搭配共用評估器
+  bash run.sh --convergence             # 重跑 600 vs 300 epoch 公平收斂對照
   ```
+
+
+### 補充實驗的比較範圍
+
+[書面報告](書面報告.md)另列五組教師評估及 Machine B 的 ogbn-products 單種子測試。教師設定同時改變，Citeseer 的 +2.80 pp 是組間差值。ogbn-products 以 + PA-FTR 為對照，封存分段加總為 425.59 與 39.55 秒，未含精煉準備及下游訓練。新版計時欄位見 [README](readme.md)。ClustGDD-Bal 未完成，23.72 GB 是 CPU 配置請求量，不能與 FastClustGDD 的 13.32 GB GPU 峰值直接比較。

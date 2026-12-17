@@ -1,6 +1,7 @@
 """Aggregate formal JSONL logs, compute 95% paired t-CIs, and generate Chinese report.md."""
 
 import argparse
+from provenance import verify_logs
 from collections import defaultdict
 import json
 from math import sqrt
@@ -9,7 +10,7 @@ from pathlib import Path
 import numpy as np
 from scipy import stats
 
-from protocol import DATASETS, FORMAL_SEEDS, HERE, SETTINGS
+from experiment_config import DATASETS, FORMAL_SEEDS, HERE, SETTINGS
 
 ARMS = (
     "caar_b",
@@ -56,9 +57,21 @@ def load_formal_logs(log_dir: Path):
             row = json.loads(line)
             key = (row["dataset"], int(row["seed"]), row["arm"])
             if row["event"] == "synthesis":
+                if key in synth:
+                    raise ValueError(f"Duplicate synthesis {key}")
                 synth[key] = row
             elif row["event"] == "downstream":
+                if row["downstream_seed"] != key[1] * 100 + row["run"]:
+                    raise ValueError(f"Unpaired seed {key}")
                 down[key].append(row)
+            else:
+                raise ValueError(f"Unexpected event in {path}")
+    expected = {(d, s, a) for d in DATASETS for s in FORMAL_SEEDS for a in ARMS}
+    for key in sorted(expected):
+        if key not in synth or sorted(r["run"] for r in down[key]) != list(range(5)):
+            raise ValueError(f"Need one synthesis and runs 0–4 for {key}")
+    if set(synth) != expected or set(down) != expected:
+        raise ValueError("Unexpected dataset, arm or seed")
     return synth, down
 
 
@@ -160,6 +173,8 @@ def build_summary(log_dir: Path, acc_margin: float = 1.0) -> dict:
     locked = {}
     if (HERE / "locked.json").exists():
         locked = json.loads((HERE / "locked.json").read_text(encoding="utf-8"))
+    status = verify_logs(log_dir, locked)
+    print("Log provenance:", status)
     return dict(acc_margin_pp=acc_margin, locked=locked, per_seed=per_seed, aggregate=agg, paired=paired)
 
 
@@ -170,14 +185,14 @@ def render_report(summary: dict) -> str:
         "",
         "本報告在相同資料切分、隨機種子（15–19，每種子 5 次配對下游訓練）與 CUDA 同步計時口徑下，評估三階段方法改進：",
         "- **階段一 (`stage1_paftr`)**：單一粗化視圖 + 後驗錨定快速精煉（PA-FTR）取代多視圖稀疏化與從頭訓練 CAAR。",
-        "- **階段二 (`stage2_ridge_paftr`)**：閉式脊回歸初始化 + 短程訓練集 CE 微調，取代 800–2000 輪全圖線性 MLP 預訓練。",
+        "- **階段二 (`stage2_ridge_paftr`)**：Ridge-SVD 初始化、250 步微調及 GPU Sinkhorn-OT 分群。基線教師依資料集訓練 80–2000 輪。",
         "- **階段三 (`stage3_gcn300_*`)**：在階段二合成圖上比較 300 epoch 硬標籤與群級軟後驗蒸餾（對照 600 epoch）。",
         "",
     ]
     locked = summary.get("locked", {})
     if locked:
         lines += [
-            "## 鎖定超參數（僅由驗證集 Pilot 選出）",
+            "## 正式設定（依 locked.json）",
             "",
             f"- **PA-FTR**：`{json.dumps(locked.get('paftr', {}), ensure_ascii=False)}`",
             f"- **Ridge 教師**：`{json.dumps(locked.get('ridge', {}), ensure_ascii=False)}`",
@@ -186,6 +201,8 @@ def render_report(summary: dict) -> str:
         ]
 
     lines += [
+        "尾類依訓練頻率穩定排序，取最低的 ⌊C/4⌋ 類，排除沒有測試樣本的類別。Cora、Citeseer 各類都有 20 筆訓練資料，這兩組僅代表類別 0。",
+        "",
         "## 五資料集品質與耗時總表（95% t 信賴區間）",
         "",
         "| 資料集 | 節點 | 方法 | ACC % | Macro-F1 % | 尾類 Recall % | 蒸餾 s | 單次下游 s | 端到端 1 次 s | 端到端 5 次 s |",

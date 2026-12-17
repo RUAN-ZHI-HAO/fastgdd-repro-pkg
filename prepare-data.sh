@@ -4,6 +4,10 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DATA_DIR="$ROOT/data"
 
+(cd "$DATA_DIR" && sha256sum -c planetoid.sha256)
+if [[ "${1:-}" == "--small-only" ]]; then
+  exit 0
+fi
 if [[ "${1:-}" == "--link-only" ]]; then
   SRC_DIR="${2:-}"
   if [[ -z "$SRC_DIR" || ! -d "$SRC_DIR" ]]; then
